@@ -40,6 +40,7 @@ const (
 
 // Item is one memory item.
 type Item struct {
+	Revision   string     `json:"revision,omitempty"`
 	ID         string     `json:"id"`
 	Kind       string     `json:"kind"`
 	Scope      string     `json:"scope"`
@@ -143,6 +144,26 @@ func (c *Client) Fetch(ctx context.Context, ids []string, opts ...QueryOption) (
 		return nil, err
 	}
 	return out.Items, nil
+}
+
+// FetchPersisted returns authoritative public derived cells and opaque revisions.
+// Unlike Fetch it requires a Kubernetes-backed Native server.
+func (c *Client) FetchPersisted(ctx context.Context, ids []string) ([]Item, error) {
+	var out itemsReply
+	if err := c.call(ctx, "fetch_memory", map[string]any{"ids": ids, "persisted_revision": true}, &out); err != nil {
+		return nil, err
+	}
+	return out.Items, nil
+}
+
+// AppendEvidence adds caller-verified refs to a persisted public derived cell.
+// A revision conflict requires a fresh read and re-evaluation, not a blind retry.
+func (c *Client) AppendEvidence(ctx context.Context, id, revision string, refs []string) (*Item, error) {
+	var out Item
+	if err := c.call(ctx, "append_memory_evidence", map[string]any{"id": id, "expected_revision": revision, "evidence_refs": refs}, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 // Get returns one item, or an error satisfying IsNotFound.

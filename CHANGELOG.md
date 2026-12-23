@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Proposed
+- **Guarded evidence enrichment (ADR-072).** Opt-in authoritative `fetch_memory` revision and `append_memory_evidence` for persisted public derived cells, with conflict detection and no automatic retry. Ordinary upsert behavior is unchanged.
+
 ## [2.22.2] - 2026-12-23
 
 ### Fixed

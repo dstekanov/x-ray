@@ -14,6 +14,8 @@ import (
 // this is what a client reads, with the owner of a private item in Subject and
 // the status spelled active, stale or superseded.
 type MemoryItem struct {
+	// Revision is present only on an explicitly requested persisted read.
+	Revision   string   `json:"revision,omitempty"`
 	ID         string   `json:"id"`
 	Kind       string   `json:"kind"`
 	Scope      string   `json:"scope"`

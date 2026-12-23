@@ -178,14 +178,15 @@ Each ceiling holds whatever limit the caller asks for. `--headroom-content-limit
 
 ### MCP tools
 
-Read tools need the scope `xray:memory.read`; `upsert_memory`, `delete_memory`, `refute_memory`, `consolidate_memory`, `expire_memory` and `supersede_memory` need `xray:memory.write`. The shared bearer secret carries both.
+Read tools need the scope `xray:memory.read`; `upsert_memory`, `delete_memory`, `refute_memory`, `consolidate_memory`, `expire_memory`, `supersede_memory` and `append_memory_evidence` need `xray:memory.write`. The shared bearer secret carries both.
 
 | Tool | Arguments | Does |
 |---|---|---|
 | get_memory | none | Counts of items by kind |
 | list_memory | `kind`, `subject`, `limit` | Browse items of a kind |
 | search_memory | `query`, `subject`, `kind`, `limit` | Ranked search ([Recall](#recall)) |
-| fetch_memory | `ids`, `subject` | Exact retrieval of items, in the order asked |
+| fetch_memory | `ids`, `subject`, `persisted_revision` | Exact retrieval of items, in the order asked; opt-in authoritative persisted snapshot and revision for public derived authored cells |
+| append_memory_evidence | `id`, `expected_revision`, `evidence_refs` | Conditionally add refs to an active persisted public derived cell; full write scope, Kubernetes only (ADR-072) |
 | recent_memory | `subject`, `limit` | The newest episodic memories of a subject |
 | upsert_memory | `id`, `kind`, `scope`, `title`, `content`, `subject`, `confidence`, `event_date`, `tags`, `evidence_refs`, `image_data`, `image_mime` | Create an item, or update the one with that `id`; a restated fact comes back `merged` with the id it landed on |
 | delete_memory | `id`, `subject` | Delete an item; a private item needs its own subject |

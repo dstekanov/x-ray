@@ -131,6 +131,12 @@ func IsNotFound(err error) bool {
 	return errors.As(err, &te) && te.Message == "not found"
 }
 
+// IsRevisionConflict reports a stale persisted revision. Reread and re-evaluate before retrying.
+func IsRevisionConflict(err error) bool {
+	var te *ToolError
+	return errors.As(err, &te) && te.Message == "revision_conflict"
+}
+
 // Call invokes any tool by name and returns its JSON reply. The typed methods
 // are built on it; use it for a tool added after this SDK was written.
 func (c *Client) Call(ctx context.Context, tool string, args map[string]any) (json.RawMessage, error) {

@@ -366,6 +366,8 @@ func TestMCPMember_WriteToolsAreScopeGated(t *testing.T) {
 	r := newMemberRig(t)
 	st, _ := r.call(t, r.tok, r.sid, "consolidate_memory", map[string]any{})
 	assert.Equal(t, http.StatusForbidden, st)
+	st, _ = r.call(t, r.tok, r.sid, "append_memory_evidence", map[string]any{})
+	assert.Equal(t, http.StatusForbidden, st)
 	st, _ = r.call(t, r.admin, r.asid, "consolidate_memory", map[string]any{})
 	assert.Equal(t, http.StatusOK, st)
 	tok, err := r.a.signToken(memberSubA, []string{scopeRead})

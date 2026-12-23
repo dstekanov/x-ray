@@ -22,12 +22,13 @@ import (
 
 // writeScopeTools require scopeWrite; everything else requires scopeRead.
 var writeScopeTools = map[string]bool{
-	"upsert_memory":      true,
-	"delete_memory":      true,
-	"refute_memory":      true,
-	"consolidate_memory": true,
-	"expire_memory":      true,
-	"supersede_memory":   true,
+	"upsert_memory":          true,
+	"append_memory_evidence": true,
+	"delete_memory":          true,
+	"refute_memory":          true,
+	"consolidate_memory":     true,
+	"expire_memory":          true,
+	"supersede_memory":       true,
 }
 
 // memberWriteTools are the write tools a token holding scopeWriteOwn may call.
@@ -153,6 +154,7 @@ func NewMCPServer(memory *MemoryStore, logger zerolog.Logger, getToken func() st
 	s.AddTool(mcp.NewTool("fetch_memory",
 		mcp.WithDescription("Fetch the full content of one or more memory items by ID, in the order given. Use this when you already know the exact id(s) — from a prior list_memory/search_memory result, or a caller-tracked set (e.g. pinned items). A missing id or a private item you don't own is simply absent from the result, not an error."),
 		mcp.WithArray("ids", mcp.Description("Item IDs to fetch"), mcp.Required()),
+		mcp.WithBoolean("persisted_revision", mcp.Description("Fetch the authoritative persisted public derived cell and its opaque revision for append_memory_evidence; unavailable without Kubernetes. Other cells are omitted.")),
 		mcp.WithString("subject", mcp.Description("Your own subject — required to fetch a private item you own; omitted or mismatched private items are skipped")),
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		args := req.GetArguments()
@@ -168,7 +170,23 @@ func NewMCPServer(memory *MemoryStore, logger zerolog.Logger, getToken func() st
 			}
 		}
 		items := make([]*MemoryItem, 0, len(ids))
+		persisted, _ := args["persisted_revision"].(bool)
+		if persisted && (syncer == nil || syncer.apiReader == nil) {
+			return mcp.NewToolResultText(errJSON("persisted revision unavailable")), nil
+		}
 		for _, id := range ids {
+			if persisted {
+				cell, err := syncer.persistedEvidenceCell(ctx, namespace, id)
+				if err != nil {
+					return mcp.NewToolResultText(errJSON("persisted revision unavailable")), nil
+				}
+				if cell != nil {
+					it := viewOf(itemOfCell(cell))
+					it.Revision = persistedRevision(cell)
+					items = append(items, it)
+				}
+				continue
+			}
 			it := memory.GetItem(id)
 			if it == nil {
 				continue
@@ -408,6 +426,33 @@ func NewMCPServer(memory *MemoryStore, logger zerolog.Logger, getToken func() st
 			out["merged_into"] = result.ID
 		}
 		b, _ := json.Marshal(out)
+		return mcp.NewToolResultText(string(b)), nil
+	})
+
+	// This opt-in tool commits directly to the authoritative CR. It does not
+	// inherit the ordinary upsert's asynchronous persistence or fuzzy dedup.
+	s.AddTool(mcp.NewTool("append_memory_evidence",
+		mcp.WithDescription("Add caller-verified evidence refs to an active persisted public derived MemoryCell without changing the claim. Fetch with persisted_revision=true first. On revision_conflict, fetch again and re-evaluate evidence before retrying. Requires Kubernetes."),
+		mcp.WithString("id", mcp.Description("Exact existing cell ID"), mcp.Required()),
+		mcp.WithString("expected_revision", mcp.Description("Opaque revision from persisted fetch"), mcp.Required()),
+		mcp.WithArray("evidence_refs", mcp.Description("Nonempty list of verified derivation refs to add"), mcp.Required()),
+	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		if _, bound := memberOwner(ctx); bound {
+			return mcp.NewToolResultText(errMemberSharedTarget), nil
+		}
+		args := req.GetArguments()
+		id, _ := args["id"].(string)
+		revision, _ := args["expected_revision"].(string)
+		raw, _ := args["evidence_refs"].([]any)
+		refs := stringList(raw)
+		if len(raw) != len(refs) {
+			return mcp.NewToolResultText(errJSON("evidence_refs must contain strings")), nil
+		}
+		item, msg := syncer.appendPersistedEvidence(ctx, namespace, id, revision, refs)
+		if msg != "" {
+			return mcp.NewToolResultText(errJSON(msg)), nil
+		}
+		b, _ := json.Marshal(item)
 		return mcp.NewToolResultText(string(b)), nil
 	})
 

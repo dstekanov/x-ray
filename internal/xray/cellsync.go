@@ -43,9 +43,10 @@ const graphDataKey = "graph"
 // startup and follows them as they change.
 type CellSyncer struct {
 	client.Client
-	memory *MemoryStore
-	mapReg MapRegistrar // optional; registers graph-carrying cells as in-memory maps
-	logger zerolog.Logger
+	apiReader client.Reader // uncached reader for revision-guarded operations
+	memory    *MemoryStore
+	mapReg    MapRegistrar // optional; registers graph-carrying cells as in-memory maps
+	logger    zerolog.Logger
 
 	// pullSecret names a dockerconfigjson Secret in the cell's namespace that
 	// holds the credentials for pulling a graphRef artifact ("" = none).
@@ -91,6 +92,9 @@ func NewCellSyncer(c client.Client, memory *MemoryStore, logger zerolog.Logger) 
 		ids:    make(map[string]string),
 	}
 }
+
+// SetAPIReader supplies the authoritative, uncached reader for guarded writes.
+func (s *CellSyncer) SetAPIReader(r client.Reader) { s.apiReader = r }
 
 // SetMapRegistrar wires the recall registry so graph-carrying cells (Data["graph"])
 // are loaded as searchable in-memory maps. No-op transport when nil.

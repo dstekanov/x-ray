@@ -413,6 +413,7 @@ func main() {
 			logger.Warn().Err(mgrErr).Msg("controller-runtime manager init failed — k8s sync disabled")
 		} else {
 			syncer := xray.NewCellSyncer(mgr.GetClient(), memory, logger)
+			syncer.SetAPIReader(mgr.GetAPIReader())
 			syncer.SetRegistryPullSecret(registryPullSecret)
 			if leaderElect {
 				elector := leaderlease.New(leaderlease.Config{
